@@ -39,6 +39,12 @@ curl -fsSL https://github.com/geekofycoder/ai-usage-collector/releases/latest/do
 It downloads aic into `~/.local/bin`, checks it against the published checksum and starts it.
 Next time, run the same line again: it also updates aic.
 
+Downloaded `aic-macos` or `aic-linux` from the release page instead? A downloaded file won't
+open with a double-click. In Terminal run
+`cd ~/Downloads && chmod +x aic-macos && xattr -d com.apple.quarantine aic-macos 2>/dev/null; ./aic-macos`
+(Mac) or `cd ~/Downloads && chmod +x aic-linux && ./aic-linux` (Linux). If macOS still says
+"aic-macos" Not Opened, go to System Settings → Privacy & Security → **Open Anyway**.
+
 The first run asks for your **work email** once. Your sessions go to a folder named after it
 (`priya.sharma@…` → `Priya_Sharma/`).
 

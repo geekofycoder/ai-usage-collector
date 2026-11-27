@@ -149,6 +149,27 @@ jobs:
           It downloads aic, checks it and starts it. Next time, run the same line again: it also updates aic.
 
           The first run asks for your work email. You choose which sessions to share. Secrets are masked and screenshots removed on your computer before anything is uploaded. See the README for details.
+
+          <details>
+          <summary><b>Downloaded aic-macos or aic-linux from this page instead?</b></summary>
+
+          <br>
+
+          **Mac:** a downloaded file won't open with a double-click, and macOS blocks it because it came from the internet. Open Terminal and run:
+
+          ```
+          cd ~/Downloads && chmod +x aic-macos && xattr -d com.apple.quarantine aic-macos 2>/dev/null; ./aic-macos
+          ```
+
+          If macOS still says **"aic-macos" Not Opened**, go to **System Settings → Privacy & Security**, click **Open Anyway**, enter your Mac password, and run `./aic-macos` again.
+
+          **Linux:** a downloaded file won't run with a double-click. Open a terminal and run:
+
+          ```
+          cd ~/Downloads && chmod +x aic-linux && ./aic-linux
+          ```
+
+          </details>
           EOF
           gh release create "$GITHUB_REF_NAME" dist/aic.exe dist/aic-macos dist/aic-linux dist/SHA256SUMS dist/install.sh \
             --repo "$GITHUB_REPOSITORY" --title "aic $GITHUB_REF_NAME" --notes-file notes.md
