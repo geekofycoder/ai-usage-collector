@@ -27,13 +27,17 @@ Found  Claude Code 27 · Codex 3 · Cursor 10
 
 ### Run it
 
-Download the file for your computer from the [latest release](../../releases/latest).
+**Windows:** download `aic.exe` from the [latest release](../../releases/latest) and double-click
+it. The first time, Windows may say "Windows protected your PC": click **More info → Run anyway**.
 
-| | |
-|---|---|
-| **Windows** | Download `aic.exe` and double-click it. The first time, Windows may say "Windows protected your PC": click **More info → Run anyway**. |
-| **Mac** | Download `aic-macos`, then in Terminal: `chmod +x aic-macos; xattr -d com.apple.quarantine aic-macos 2>/dev/null; ./aic-macos` |
-| **Linux** | `chmod +x aic-linux && ./aic-linux` |
+**Mac and Linux:** open Terminal, paste this line and press Enter:
+
+```
+curl -fsSL https://github.com/geekofycoder/ai-usage-collector/releases/latest/download/install.sh | sh
+```
+
+It downloads aic into `~/.local/bin`, checks it against the published checksum and starts it.
+Next time, run the same line again: it also updates aic.
 
 The first run asks for your **work email** once. Your sessions go to a folder named after it
 (`priya.sharma@…` → `Priya_Sharma/`).

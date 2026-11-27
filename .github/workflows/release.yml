@@ -123,26 +123,32 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: checksums
-        run: cd dist && sha256sum aic.exe aic-macos aic-linux > SHA256SUMS && cat SHA256SUMS
+      - name: checksums and installer
+        run: |
+          cd dist && sha256sum aic.exe aic-macos aic-linux > SHA256SUMS && cat SHA256SUMS
+          sed "s#^REPO=.*#REPO=\"$GITHUB_REPOSITORY\"#" ../install.sh > install.sh
+          grep '^REPO=' install.sh
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'EOF'
-          **Download the file for your computer and run it.** The first run asks for your work email.
+          **Windows:** download `aic.exe` below and double-click it. If Windows says "Windows protected your PC", click **More info → Run anyway**.
 
-          | | |
-          |---|---|
-          | **Windows** | `aic.exe`: double-click it. If Windows says "Windows protected your PC", click **More info → Run anyway**. |
-          | **Mac** (Apple Silicon or Intel) | `aic-macos`: in Terminal run `cd ~/Downloads; chmod +x aic-macos; xattr -d com.apple.quarantine aic-macos 2>/dev/null; ./aic-macos` |
-          | **Linux** | `aic-linux`: `chmod +x aic-linux && ./aic-linux` |
+          **Mac and Linux:** open Terminal, paste this line and press Enter:
 
-          You choose which sessions to share. Secrets are masked and screenshots removed on your computer before anything is uploaded. See the README for details.
+          ```
+          curl -fsSL ${{ github.server_url }}/${{ github.repository }}/releases/latest/download/install.sh | sh
+          ```
+
+          It downloads aic, checks it and starts it. Next time, run the same line again: it also updates aic.
+
+          The first run asks for your work email. You choose which sessions to share. Secrets are masked and screenshots removed on your computer before anything is uploaded. See the README for details.
           EOF
-          gh release create "$GITHUB_REF_NAME" dist/aic.exe dist/aic-macos dist/aic-linux dist/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" dist/aic.exe dist/aic-macos dist/aic-linux dist/SHA256SUMS dist/install.sh \
             --repo "$GITHUB_REPOSITORY" --title "aic $GITHUB_REF_NAME" --notes-file notes.md
