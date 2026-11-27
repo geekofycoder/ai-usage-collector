@@ -1,0 +1,12 @@
+# aic upload Worker. One-time setup is in README.md.
+name = "aic-upload"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "aic-uploads"
+
+# Optional: only accept uploads from one email domain.
+# [vars]
+# EMAIL_DOMAIN = "company.com"

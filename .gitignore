@@ -1,0 +1,16 @@
+/target
+/dist
+**/*.rs.bk
+
+# Never commit collected data, local state or secrets
+*_ai_usage/
+state.json
+*.zip
+server/.dev.vars
+server/node_modules/
+
+# Local tooling
+.wrangler/
+
+# Old design notes, kept locally only
+AGENT_BUILD_BRIEF.md
