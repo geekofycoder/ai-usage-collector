@@ -1,3 +1,4 @@
 .dev.vars
+.secrets.production
 node_modules/
 .wrangler/

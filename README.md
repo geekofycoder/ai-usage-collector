@@ -30,11 +30,8 @@ Found  Claude Code 27 · Codex 3 · Cursor 10
 **Windows:** download `aic.exe` from the [latest release](../../releases/latest) and double-click
 it. The first time, Windows may say "Windows protected your PC": click **More info → Run anyway**.
 
-**Mac and Linux:** open Terminal, paste this line and press Enter:
-
-```
-curl -fsSL https://github.com/geekofycoder/ai-usage-collector/releases/latest/download/install.sh | sh
-```
+**Mac and Linux:** copy the installer command from the [latest release](../../releases/latest),
+paste it into Terminal and press Enter.
 
 It downloads aic into `~/.local/bin`, checks it against the published checksum and starts it.
 Next time, run the same line again: it also updates aic.
@@ -131,36 +128,54 @@ laptop: aic ── pick ── mask ── gzip ── HTTPS PUT ──► Worke
 
 ### One-time setup (about 5 minutes)
 
+Use Node.js 22.23+, 24.22+, or 26.12+ within those major versions.
+
 ```
 cd server
-npm install
-npx wrangler login                       # opens the browser
-npx wrangler r2 bucket create aic-uploads
-openssl rand -hex 32                     # the upload key — keep it somewhere safe
-npx wrangler secret put UPLOAD_KEY       # paste it
-npx wrangler deploy                      # prints the Worker URL
+npm ci
+npx cf auth whoami                        # if needed, run npx cf auth login
+npx cf r2 buckets create --name aic-uploads # skip if the bucket already exists
+(umask 077; set -C; printf 'UPLOAD_KEY=%s\n' "$(openssl rand -hex 32)" > .secrets.production)
+cd ..
+just deploy-cloudflare
 ```
 
 Prefer a custom domain (e.g. `aic.<company-domain>`, Workers → Settings → Domains):
 `*.workers.dev` is often blocked on office networks, and a stable URL survives account moves.
-To accept only company emails, set `EMAIL_DOMAIN` under `[vars]` in `server/wrangler.toml`.
+The deploy command prints the Worker URL. Keep `server/.secrets.production` private.
+To accept only company emails, set `EMAIL_DOMAIN` in `server/cloudflare.config.ts`.
 
 ### Build and release the binaries
 
 The server URL, upload key and email domain are built into the binaries, so colleagues never
 set anything.
 
-**On GitHub (normal way).** Once, under Settings → Secrets and variables → Actions, add the
-secrets `AIC_SERVER_URL` and `AIC_UPLOAD_KEY` and the variable `AIC_EMAIL_DOMAIN`. Then:
+To point an existing local build at your deployment, set `AIC_SERVER_URL` to the URL printed
+by the deploy command and load the key from the private file. From the repo root:
 
-```
-git tag v0.2.0 && git push origin v0.2.0
+```sh
+export AIC_SERVER_URL=https://aic-upload.example.workers.dev
+export AIC_UPLOAD_KEY="$(sed -n 's/^UPLOAD_KEY=//p' server/.secrets.production)"
+cargo run -- status
 ```
 
-The `release` workflow builds `aic.exe`, `aic-macos` (Apple Silicon + Intel) and `aic-linux`
-and publishes them with `SHA256SUMS` as a GitHub release. *Actions → release → Run workflow*
-builds the same files without publishing (they appear under the run's Artifacts), for a
-check before tagging.
+Run `just build` from the repo root to compile the local Rust release executable in
+`target/release/` and stage the Worker in `server/.cloudflare/output/v1/`.
+
+**Publish from a fork.** Point Git's `origin` at your fork and enable GitHub Actions there.
+Under the fork's Settings → Secrets and variables → Actions, add `AIC_SERVER_URL` with the
+Worker URL and `AIC_UPLOAD_KEY` with the value in `server/.secrets.production`. Set the optional
+`AIC_EMAIL_DOMAIN` variable if the Worker restricts uploads to one domain.
+
+Commit the changes, then run `just deploy` to deploy the Worker and publish a release tagged
+with the Cargo package version. To choose a tag explicitly, run `just deploy v0.2.1`.
+Each new release needs an unused tag. If a workflow fails after the tag is pushed, rerun it
+in Actions, then run `just deploy` again with the same tag.
+
+GitHub Actions builds `aic.exe`, `aic-macos` (Apple Silicon and Intel), and `aic-linux`.
+`just deploy` waits for the release and checks those files, `SHA256SUMS`, and the fork's
+`install.sh`. Use `just deploy-cloudflare` for Worker-only updates. In GitHub,
+*Actions → release → Run workflow* builds downloadable artifacts for a check before tagging.
 
 **On a Mac, without GitHub:**
 
@@ -186,8 +201,9 @@ copies then stop and tell people to download the latest.
 
 ### Rotating the key
 
-`npx wrangler secret put UPLOAD_KEY` with a new value, update the `AIC_UPLOAD_KEY` GitHub
-secret, tag a new release. Old copies exit with code 3 and tell people to download the latest.
+Replace `UPLOAD_KEY` in `server/.secrets.production`, update the `AIC_UPLOAD_KEY` GitHub
+secret, and run `just deploy` with a new version tag. Old copies exit with code 3 and
+tell people to download the latest.
 
 ---
 
@@ -195,7 +211,12 @@ secret, tag a new release. Old copies exit with code 3 and tell people to downlo
 
 ```
 cargo test                                   # masking, sources, picker, state…
-cd server && cp .dev.vars.example .dev.vars && npx wrangler dev    # local Worker + local R2
+cd server && npm ci && cp -n .dev.vars.example .dev.vars && npm run dev
+```
+
+From the repo root in a second terminal:
+
+```
 AIC_SERVER_URL=http://127.0.0.1:8787 AIC_UPLOAD_KEY=<from .dev.vars> \
 AIC_DATA_DIR=/tmp/aic-test cargo run -- push --new --dry-run
 ```

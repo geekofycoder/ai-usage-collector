@@ -172,4 +172,4 @@ jobs:
           </details>
           EOF
           gh release create "$GITHUB_REF_NAME" dist/aic.exe dist/aic-macos dist/aic-linux dist/SHA256SUMS dist/install.sh \
-            --repo "$GITHUB_REPOSITORY" --title "aic $GITHUB_REF_NAME" --notes-file notes.md
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "aic $GITHUB_REF_NAME" --notes-file notes.md

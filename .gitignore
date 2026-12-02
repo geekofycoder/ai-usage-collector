@@ -11,6 +11,10 @@ server/node_modules/
 
 # Local tooling
 .wrangler/
+.cloudflare/
 
 # Old design notes, kept locally only
 AGENT_BUILD_BRIEF.md
+
+# Local runtime credentials
+.env
