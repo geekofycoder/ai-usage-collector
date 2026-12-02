@@ -1,5 +1,29 @@
 # Prompts
 
+## Distribute with safe keys, 02 Dec 2026
+
+<!--
+cd ~/code/ai-usage-collector
+codex --model gpt-6-luna --config model_reasoning_effort=high
+-->
+
+I would like to distribute the aic binary with a key baked in so that my colleagues can read and update their own directories, not others'.
+How do we enable that?
+
+---
+
+So, today, anyone with this binary can upload, but not see their own or anyone else's data?
+
+---
+
+Then there's no point adding a GitHub release. I'll distribute the binaries directly. Remove that - and any related features.
+Make sure `just build` builds binaries for Linux, macOS, and Windows and places them all in the same directory.
+Clean up obviously redundant code, features, files, dependencies.
+Test and make sure nothing is broken.
+Commit (including prompts.md) and push to update the PR.
+
+<!-- codex resume 01a235a6-2206-7792-a672-ab0f3b83f1ff -->
+
 ## Push and PR, 02 Dec 2026
 
 <!--

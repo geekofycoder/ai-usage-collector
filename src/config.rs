@@ -58,12 +58,6 @@ fn setting(env_name: &str, built_in: Option<&'static str>) -> Option<String> {
         .or_else(|| built_in.and_then(clean))
 }
 
-/// Where to get the latest aic (the GitHub releases page), shown when the server rejects
-/// this version. Set at build time.
-pub fn download_url() -> Option<String> {
-    setting("AIC_DOWNLOAD_URL", option_env!("AIC_DOWNLOAD_URL"))
-}
-
 /// Upload server base URL, e.g. `https://aic.example.com`.
 pub fn server_url() -> Option<String> {
     setting("AIC_SERVER_URL", option_env!("AIC_SERVER_URL")).map(|s| s.trim_end_matches('/').to_string())

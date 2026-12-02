@@ -10,6 +10,22 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  build-distributables:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,x86_64-pc-windows-gnu,x86_64-unknown-linux-gnu
+      - name: install cross-build tools
+        run: |
+          brew install just mingw-w64 zig
+          cargo install --locked cargo-zigbuild --version 0.24.1
+      - name: build all binaries
+        run: just build
+      - name: check output files
+        run: test -s dist/aic-macos && test -s dist/aic-linux && test -s dist/aic.exe
+
   build:
     strategy:
       fail-fast: false

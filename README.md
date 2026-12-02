@@ -27,20 +27,9 @@ Found  Claude Code 27 · Codex 3 · Cursor 10
 
 ### Run it
 
-**Windows:** download `aic.exe` from the [latest release](../../releases/latest) and double-click
-it. The first time, Windows may say "Windows protected your PC": click **More info → Run anyway**.
-
-**Mac and Linux:** copy the installer command from the [latest release](../../releases/latest),
-paste it into Terminal and press Enter.
-
-It downloads aic into `~/.local/bin`, checks it against the published checksum and starts it.
-Next time, run the same line again: it also updates aic.
-
-Downloaded `aic-macos` or `aic-linux` from the release page instead? A downloaded file won't
-open with a double-click. In Terminal run
-`cd ~/Downloads && chmod +x aic-macos && xattr -d com.apple.quarantine aic-macos 2>/dev/null; ./aic-macos`
-(Mac) or `cd ~/Downloads && chmod +x aic-linux && ./aic-linux` (Linux). If macOS still says
-"aic-macos" Not Opened, go to System Settings → Privacy & Security → **Open Anyway**.
+Get the binary for your computer from your team administrator. On Windows, run `aic.exe`. On
+macOS or Linux, open Terminal, make the downloaded binary executable with `chmod +x <file>`, then
+run it. On macOS, if Gatekeeper blocks it, open System Settings → Privacy & Security → **Open Anyway**.
 
 The first run asks for your **work email** once. Your sessions go to a folder named after it
 (`priya.sharma@…` → `Priya_Sharma/`).
@@ -85,7 +74,7 @@ aic push --new --dry-run            # mask and measure, upload nothing
 ```
 
 Exit codes: `0` ok (also nothing to do / cancelled) · `1` error · `2` wrong usage ·
-`3` upload key rejected (download the latest aic) · `130` stopped with Ctrl-C.
+`3` upload key rejected (ask your admin for an updated binary) · `130` stopped with Ctrl-C.
 
 ### What is collected
 
@@ -145,7 +134,7 @@ Prefer a custom domain (e.g. `aic.<company-domain>`, Workers → Settings → Do
 The deploy command prints the Worker URL. Keep `server/.secrets.production` private.
 To accept only company emails, set `EMAIL_DOMAIN` in `server/cloudflare.config.ts`.
 
-### Build and release the binaries
+### Build and distribute the binaries
 
 The server URL, upload key and email domain are built into the binaries, so colleagues never
 set anything.
@@ -159,31 +148,28 @@ export AIC_UPLOAD_KEY="$(sed -n 's/^UPLOAD_KEY=//p' server/.secrets.production)"
 cargo run -- status
 ```
 
-Run `just build` from the repo root to compile the local Rust release executable in
-`target/release/` and stage the Worker in `server/.cloudflare/output/v1/`.
+Run `just build` on macOS to build all three binaries into `dist/`: `aic-macos` (Apple Silicon and
+Intel), `aic-linux`, and `aic.exe`. Then distribute those files directly to colleagues.
 
-**Publish from a fork.** Point Git's `origin` at your fork and enable GitHub Actions there.
-Under the fork's Settings → Secrets and variables → Actions, add `AIC_SERVER_URL` with the
-Worker URL and `AIC_UPLOAD_KEY` with the value in `server/.secrets.production`. Set the optional
-`AIC_EMAIL_DOMAIN` variable if the Worker restricts uploads to one domain.
+One-time build prerequisites on macOS:
 
-Commit the changes, then run `just deploy` to deploy the Worker and publish a release tagged
-with the Cargo package version. To choose a tag explicitly, run `just deploy v0.2.1`.
-Each new release needs an unused tag. If a workflow fails after the tag is pushed, rerun it
-in Actions, then run `just deploy` again with the same tag.
-
-GitHub Actions builds `aic.exe`, `aic-macos` (Apple Silicon and Intel), and `aic-linux`.
-`just deploy` waits for the release and checks those files, `SHA256SUMS`, and the fork's
-`install.sh`. Use `just deploy-cloudflare` for Worker-only updates. In GitHub,
-*Actions → release → Run workflow* builds downloadable artifacts for a check before tagging.
-
-**On a Mac, without GitHub:**
-
-```
-AIC_SERVER_URL=https://aic.example.com AIC_UPLOAD_KEY=<key> AIC_EMAIL_DOMAIN=company.com ./build-release.sh
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnu x86_64-unknown-linux-gnu
+brew install mingw-w64 zig
+cargo install cargo-zigbuild
 ```
 
-`dist/` then holds the same four files.
+The macOS SDK is required to link the macOS binaries, so the all-platform build runs on a Mac.
+Set `AIC_SERVER_URL`, `AIC_UPLOAD_KEY`, and optionally `AIC_EMAIL_DOMAIN` in the environment
+before `just build` to bake those settings into the binaries. Without the server URL and key, the
+binaries can still export sessions but cannot upload them.
+
+Use `just build-worker` to build the Cloudflare Worker and `just deploy-cloudflare` to deploy it.
+GitHub Actions still runs tests on Linux, macOS, and Windows; it does not publish binaries.
+
+```
+AIC_SERVER_URL=https://aic.example.com AIC_UPLOAD_KEY=<key> AIC_EMAIL_DOMAIN=company.com just build
+```
 
 ### Read the data
 
@@ -196,14 +182,14 @@ AIC_SERVER_URL=https://aic.example.com AIC_UPLOAD_KEY=<key> AIC_EMAIL_DOMAIN=com
 Run the setup above in the new account (reuse the same upload key if you like) and copy the
 existing data across (`rclone sync oldr2:aic-uploads newr2:aic-uploads`). With a custom
 domain, point it at the new Worker and nothing else changes. Otherwise update the
-`AIC_SERVER_URL` secret, tag a new release, and change `UPLOAD_KEY` on the old Worker: old
-copies then stop and tell people to download the latest.
+`AIC_SERVER_URL` used for builds and change `UPLOAD_KEY` on the old Worker: old copies then stop
+and tell people to get an updated binary from you.
 
 ### Rotating the key
 
-Replace `UPLOAD_KEY` in `server/.secrets.production`, update the `AIC_UPLOAD_KEY` GitHub
-secret, and run `just deploy` with a new version tag. Old copies exit with code 3 and
-tell people to download the latest.
+Replace `UPLOAD_KEY` in `server/.secrets.production`, rebuild with the new `AIC_UPLOAD_KEY`, and
+distribute the updated binaries. Old copies exit with code 3 and ask people to get an updated
+binary.
 
 ---
 
