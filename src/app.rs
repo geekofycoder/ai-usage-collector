@@ -31,7 +31,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
     long_about = "Share the AI coding sessions you choose (Claude Code, Codex, Cursor) with your team's usage review.\n\
                   Run `aic` with no arguments to pick sessions and upload them. Secrets are masked and\n\
                   screenshots removed before anything leaves this computer.",
-    after_help = "Exit codes: 0 ok (also: nothing to do, cancelled) · 1 error · 2 wrong usage · 3 upload key rejected (get the latest aic) · 130 stopped with Ctrl-C"
+    after_help = "Exit codes: 0 ok (also: nothing to do, cancelled) · 1 error · 2 wrong usage · 3 upload key rejected (ask your admin for an updated binary) · 130 stopped with Ctrl-C"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -612,13 +612,7 @@ fn upload_all(
     match stop {
         Some(UpError::KeyRejected) => Err(exit(
             3,
-            match config::download_url() {
-                Some(url) => format!(
-                    "The upload server no longer accepts this version of aic. Download the latest aic from {url} and run it again."
-                ),
-                None => "The upload server no longer accepts this version of aic. Download the latest aic and run it again."
-                    .to_string(),
-            },
+            "The upload server rejected this build's key. Ask your admin for an updated binary.",
         )),
         Some(e) => {
             let left = chosen.len() - done.len() - failed.len();

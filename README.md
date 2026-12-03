@@ -27,23 +27,9 @@ Found  Claude Code 27 · Codex 3 · Cursor 10
 
 ### Run it
 
-**Windows:** download `aic.exe` from the [latest release](../../releases/latest) and double-click
-it. The first time, Windows may say "Windows protected your PC": click **More info → Run anyway**.
-
-**Mac and Linux:** open Terminal, paste this line and press Enter:
-
-```
-curl -fsSL https://github.com/geekofycoder/ai-usage-collector/releases/latest/download/install.sh | sh
-```
-
-It downloads aic into `~/.local/bin`, checks it against the published checksum and starts it.
-Next time, run the same line again: it also updates aic.
-
-Downloaded `aic-macos` or `aic-linux` from the release page instead? A downloaded file won't
-open with a double-click. In Terminal run
-`cd ~/Downloads && chmod +x aic-macos && xattr -d com.apple.quarantine aic-macos 2>/dev/null; ./aic-macos`
-(Mac) or `cd ~/Downloads && chmod +x aic-linux && ./aic-linux` (Linux). If macOS still says
-"aic-macos" Not Opened, go to System Settings → Privacy & Security → **Open Anyway**.
+Get the binary for your computer from your team administrator. On Windows, run `aic.exe`. On
+macOS or Linux, open Terminal, make the downloaded binary executable with `chmod +x <file>`, then
+run it. On macOS, if Gatekeeper blocks it, open System Settings → Privacy & Security → **Open Anyway**.
 
 The first run asks for your **work email** once. Your sessions go to a folder named after it
 (`priya.sharma@…` → `Priya_Sharma/`).
@@ -88,7 +74,7 @@ aic push --new --dry-run            # mask and measure, upload nothing
 ```
 
 Exit codes: `0` ok (also nothing to do / cancelled) · `1` error · `2` wrong usage ·
-`3` upload key rejected (download the latest aic) · `130` stopped with Ctrl-C.
+`3` upload key rejected (ask your admin for an updated binary) · `130` stopped with Ctrl-C.
 
 ### What is collected
 
@@ -131,44 +117,59 @@ laptop: aic ── pick ── mask ── gzip ── HTTPS PUT ──► Worke
 
 ### One-time setup (about 5 minutes)
 
+Use Node.js 22.23+, 24.22+, or 26.12+ within those major versions.
+
 ```
 cd server
-npm install
-npx wrangler login                       # opens the browser
-npx wrangler r2 bucket create aic-uploads
-openssl rand -hex 32                     # the upload key — keep it somewhere safe
-npx wrangler secret put UPLOAD_KEY       # paste it
-npx wrangler deploy                      # prints the Worker URL
+npm ci
+npx cf auth whoami                        # if needed, run npx cf auth login
+npx cf r2 buckets create --name aic-uploads # skip if the bucket already exists
+(umask 077; set -C; printf 'UPLOAD_KEY=%s\n' "$(openssl rand -hex 32)" > .secrets.production)
+cd ..
+just deploy-cloudflare
 ```
 
 Prefer a custom domain (e.g. `aic.<company-domain>`, Workers → Settings → Domains):
 `*.workers.dev` is often blocked on office networks, and a stable URL survives account moves.
-To accept only company emails, set `EMAIL_DOMAIN` under `[vars]` in `server/wrangler.toml`.
+The deploy command prints the Worker URL. Keep `server/.secrets.production` private.
+To accept only company emails, set `EMAIL_DOMAIN` in `server/cloudflare.config.ts`.
 
-### Build and release the binaries
+### Build and distribute the binaries
 
 The server URL, upload key and email domain are built into the binaries, so colleagues never
 set anything.
 
-**On GitHub (normal way).** Once, under Settings → Secrets and variables → Actions, add the
-secrets `AIC_SERVER_URL` and `AIC_UPLOAD_KEY` and the variable `AIC_EMAIL_DOMAIN`. Then:
+To point an existing local build at your deployment, set `AIC_SERVER_URL` to the URL printed
+by the deploy command and load the key from the private file. From the repo root:
 
-```
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-The `release` workflow builds `aic.exe`, `aic-macos` (Apple Silicon + Intel) and `aic-linux`
-and publishes them with `SHA256SUMS` as a GitHub release. *Actions → release → Run workflow*
-builds the same files without publishing (they appear under the run's Artifacts), for a
-check before tagging.
-
-**On a Mac, without GitHub:**
-
-```
-AIC_SERVER_URL=https://aic.example.com AIC_UPLOAD_KEY=<key> AIC_EMAIL_DOMAIN=company.com ./build-release.sh
+```sh
+export AIC_SERVER_URL=https://aic-upload.example.workers.dev
+export AIC_UPLOAD_KEY="$(sed -n 's/^UPLOAD_KEY=//p' server/.secrets.production)"
+cargo run -- status
 ```
 
-`dist/` then holds the same four files.
+Run `just build` on macOS to build all three binaries into `dist/`: `aic-macos` (Apple Silicon and
+Intel), `aic-linux`, and `aic.exe`. Then distribute those files directly to colleagues.
+
+One-time build prerequisites on macOS:
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-gnu x86_64-unknown-linux-gnu
+brew install mingw-w64 zig
+cargo install cargo-zigbuild
+```
+
+The macOS SDK is required to link the macOS binaries, so the all-platform build runs on a Mac.
+Set `AIC_SERVER_URL`, `AIC_UPLOAD_KEY`, and optionally `AIC_EMAIL_DOMAIN` in the environment
+before `just build` to bake those settings into the binaries. Without the server URL and key, the
+binaries can still export sessions but cannot upload them.
+
+Use `just build-worker` to build the Cloudflare Worker and `just deploy-cloudflare` to deploy it.
+GitHub Actions still runs tests on Linux, macOS, and Windows; it does not publish binaries.
+
+```
+AIC_SERVER_URL=https://aic.example.com AIC_UPLOAD_KEY=<key> AIC_EMAIL_DOMAIN=company.com just build
+```
 
 ### Read the data
 
@@ -181,13 +182,14 @@ AIC_SERVER_URL=https://aic.example.com AIC_UPLOAD_KEY=<key> AIC_EMAIL_DOMAIN=com
 Run the setup above in the new account (reuse the same upload key if you like) and copy the
 existing data across (`rclone sync oldr2:aic-uploads newr2:aic-uploads`). With a custom
 domain, point it at the new Worker and nothing else changes. Otherwise update the
-`AIC_SERVER_URL` secret, tag a new release, and change `UPLOAD_KEY` on the old Worker: old
-copies then stop and tell people to download the latest.
+`AIC_SERVER_URL` used for builds and change `UPLOAD_KEY` on the old Worker: old copies then stop
+and tell people to get an updated binary from you.
 
 ### Rotating the key
 
-`npx wrangler secret put UPLOAD_KEY` with a new value, update the `AIC_UPLOAD_KEY` GitHub
-secret, tag a new release. Old copies exit with code 3 and tell people to download the latest.
+Replace `UPLOAD_KEY` in `server/.secrets.production`, rebuild with the new `AIC_UPLOAD_KEY`, and
+distribute the updated binaries. Old copies exit with code 3 and ask people to get an updated
+binary.
 
 ---
 
@@ -195,7 +197,12 @@ secret, tag a new release. Old copies exit with code 3 and tell people to downlo
 
 ```
 cargo test                                   # masking, sources, picker, state…
-cd server && cp .dev.vars.example .dev.vars && npx wrangler dev    # local Worker + local R2
+cd server && npm ci && cp -n .dev.vars.example .dev.vars && npm run dev
+```
+
+From the repo root in a second terminal:
+
+```
 AIC_SERVER_URL=http://127.0.0.1:8787 AIC_UPLOAD_KEY=<from .dev.vars> \
 AIC_DATA_DIR=/tmp/aic-test cargo run -- push --new --dry-run
 ```
